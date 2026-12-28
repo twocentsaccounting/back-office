@@ -1096,7 +1096,7 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
 
       <div class="card">
         <div class="card-title">Tax Readiness</div>
-        <p class="card-subtitle">A healthy benchmark is setting aside about 25% of revenue for taxes. Here's where you stand.</p>
+        <p class="card-subtitle">A good planning number is 25 to 30% of your profit, which here means revenue minus fixed and variable expenses. Owner pay does not come out first. Your real number depends on your household income and how your business is taxed.</p>
         <div class="tax-headline">
           <div class="tax-big" id="taxReadinessPct"></div>
           <div class="tax-sub-label" id="taxReadinessSub"></div>
@@ -1257,7 +1257,10 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
     const runway         = totalExpenses > 0 ? cash / totalExpenses : 0;
     const spread         = highMonth > 0 && lowMonth > 0 ? Math.abs(highMonth - lowMonth) : 0;
     const highSeasonal   = spread > 0 && spread > revenue * 0.4;
-    const recommended25  = revenue * 0.25;
+    // Taxes are planned on profit; owner pay and draws are not an expense here
+    const taxProfit      = Math.max(0, revenue - fixed - variable);
+    const recommended25  = taxProfit * 0.25;
+    const recommended30  = taxProfit * 0.30;
     const taxReadiness   = recommended25 > 0 ? (taxSavings / recommended25) * 100 : 0;
 
     /* Health tier */
@@ -1363,20 +1366,23 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
     }
 
     /* Tax readiness */
-    document.getElementById('taxReadinessPct').textContent = pct(taxReadiness) + ' of recommended';
+    document.getElementById('taxReadinessPct').textContent = taxProfit > 0 ? pct(taxReadiness) + ' of the 25% mark' : 'No profit to plan on yet';
     document.getElementById('taxReadinessSub').textContent =
-      money(taxSavings) + '/mo saved · benchmark: ' + money(recommended25) + '/mo';
+      money(taxSavings) + '/mo saved · planning range: ' + money(recommended25) + ' to ' + money(recommended30) + '/mo';
 
     const meterFill = document.getElementById('taxMeterFill');
     meterFill.style.width = clamp((taxReadiness / 150) * 100, 0, 100) + '%';
 
     let taxColor, taxFlagClass, taxFlagMsg;
-    if (taxReadiness < 50) {
+    if (taxProfit <= 0) {
+      taxColor = 'var(--yellow)';  taxFlagClass = 'flag flag-ok';
+      taxFlagMsg = "Your expenses are using up your revenue right now, so there is no profit to figure a set-aside from. Check back when there is.";
+    } else if (taxReadiness < 50) {
       taxColor = 'var(--red)';     taxFlagClass = 'flag flag-warn';
-      taxFlagMsg = "You're setting aside less than half the recommended tax amount. A surprise tax bill is one of the most disruptive cash flow events a small business can face — even small, consistent increases here can change that picture significantly.";
-    } else if (taxReadiness < 85) {
+      taxFlagMsg = "You are setting aside less than half of the low end. If the full amount is not doable, you are not the only one. Start with what you can, on a regular schedule. Every bit is less to find at tax time.";
+    } else if (taxReadiness < 100) {
       taxColor = 'var(--yellow)';  taxFlagClass = 'flag flag-warn';
-      taxFlagMsg = "You're getting closer on taxes — nice work. If cash allows, bumping this up a bit would bring you to a place where tax season feels predictable instead of stressful.";
+      taxFlagMsg = "You are getting close. Nice work. A little more, when cash allows, gets you to the low end of the range.";
     } else {
       taxColor = 'var(--green)';   taxFlagClass = 'flag flag-ok';
       taxFlagMsg = "You're in solid shape on tax savings. Staying consistent here means fewer surprises, more options, and a much calmer April.";
@@ -1385,7 +1391,7 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
     meterFill.style.backgroundColor = taxColor;
     const taxFlagEl = document.getElementById('taxFlag');
     taxFlagEl.className = taxFlagClass;
-    taxFlagEl.innerHTML = `<div class="flag-icon">${taxReadiness >= 85 ? '✓' : '⚠️'}</div><div>${taxFlagMsg}</div>`;
+    taxFlagEl.innerHTML = `<div class="flag-icon">${taxReadiness >= 100 || taxProfit <= 0 ? '✓' : '⚠️'}</div><div>${taxFlagMsg}</div>`;
 
     /* Allocation Health Check */
     const annualRev = revenue * 12;
@@ -1405,10 +1411,14 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
     const allocContainer = document.getElementById('allocRows');
     allocContainer.innerHTML = '';
     allocDefs.forEach(row => {
-      const targetAmt = revenue * (row.target / 100);
+      const isTax = row.name === 'Tax Reserve';
+      const targetAmt = isTax ? recommended25 : revenue * (row.target / 100);
+      const targetNote = isTax
+        ? money(recommended25) + ' to ' + money(recommended30) + ' (25 to 30% of profit)'
+        : money(targetAmt) + ' (' + row.target + '% of revenue)';
       const fillPct   = targetAmt > 0 ? clamp((row.actual / targetAmt) * 100, 0, 100) : 0;
       const actualPct = (row.actual / revenue) * 100;
-      const onTrack   = row.name === 'Operating Expenses' ? row.actual <= targetAmt * 1.05 : row.actual >= targetAmt * 0.85;
+      const onTrack   = row.name === 'Operating Expenses' ? row.actual <= targetAmt * 1.05 : row.actual >= targetAmt * (isTax ? 1 : 0.85);
       const el = document.createElement('div');
       el.className = 'alloc-row';
       el.innerHTML = `
@@ -1417,7 +1427,7 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
           <div class="alloc-name">${row.name}</div>
           <div class="alloc-desc">${row.desc}</div>
           <div class="alloc-bar-track"><div class="alloc-bar-fill" style="width:${fillPct}%; background:${onTrack ? 'var(--green)' : row.iconBg};"></div></div>
-          <div class="alloc-target-note">Suggested target: ${money(targetAmt)} (${row.target}% of revenue)</div>
+          <div class="alloc-target-note">Suggested target: ${targetNote}</div>
         </div>
         <div class="alloc-amounts">
           <div class="alloc-actual">${money(row.actual)}</div>
