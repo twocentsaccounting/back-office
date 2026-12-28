@@ -902,13 +902,13 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
     <!-- Hero -->
     <section class="hero">
       <h1>Cash Flow <em>Clarity</em><br>Calculator</h1>
-      <p>See exactly where your money is going, how much cushion you have, and what your numbers are really telling you — no spreadsheets required.</p>
+      <p>See where your money is going, how much cushion you have and what your numbers are telling you. No spreadsheets needed.</p>
     </section>
 
     <!-- ── UPLOAD CARD ── -->
     <div class="card">
       <div class="card-title">Upload Your Trial Balance</div>
-      <p class="card-subtitle">Export your trial balance from QuickBooks, Xero, Wave, or any accounting software and upload it here. We'll read your numbers and populate the calculator automatically. For your security, please remove identifying information (company name, etc) from your document before uoloading. Supported formats: .xlsx, .xls, .csv, and .pdf.</p>
+      <p class="card-subtitle">Export your trial balance from QuickBooks, Xero, Wave, or any accounting software and upload it here. We'll read your numbers and populate the calculator automatically. To stay safe, take your company name and other identifying details out before you upload. Supported formats: .xlsx, .xls, .csv, and .pdf.</p>
 
       <div class="upload-zone" id="uploadZone">
         <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.pdf" aria-label="Upload trial balance file">
@@ -947,7 +947,7 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
     <!-- ── INPUT CARD ── -->
     <div class="card">
       <div class="card-title">Your Numbers</div>
-      <p class="card-subtitle">Use your best estimates. Exact isn't the goal here — clarity is. Results update as you type.</p>
+      <p class="card-subtitle">Best guesses are fine. We are after a clear picture, and perfect can wait. Results update as you type.</p>
 
       <div class="form-section-label">Income</div>
       <div class="form-grid">
@@ -965,6 +965,18 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
           <div class="input-wrap">
             <span class="input-prefix">$</span>
             <input type="text" id="ar" placeholder="0" inputmode="decimal" autocomplete="off">
+          </div>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="cash">Cash in the Bank Today
+            <span class="tip" tabindex="0" data-tip="What is in your business checking and savings right now. This is how we figure your runway.">?</span>
+          </label>
+          <div class="input-wrap">
+            <span class="input-prefix">$</span>
+            <input type="text" id="cash" placeholder="0" inputmode="decimal" autocomplete="off">
           </div>
         </div>
       </div>
@@ -1104,7 +1116,7 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
         <div id="allocRows"></div>
         <div class="flag flag-info" style="margin-top:18px;">
           <div class="flag-icon">💡</div>
-          <div>These are suggested starting-point targets based on widely-used small business financial guidelines. They're meant as reference points, not rigid rules — what matters most is that your money is going somewhere with intention. Your actual numbers are shown alongside each target for comparison.</div>
+          <div>These targets are common small business starting points. Use them to spot what looks off. Your business gets to be its own shape, as long as your money is going somewhere on purpose.</div>
         </div>
       </div>
 
@@ -1123,7 +1135,7 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
   </main>
 
   <footer class="site-footer">
-    <p>© 2025 Two Cents Accounting &nbsp;·&nbsp; Built for the Ledger Lounge community</p>
+    <p>© <span id="yr">2026</span> Two Cents Accounting &nbsp;·&nbsp; Built for the Ledger Lounge community</p>
   </footer>
 
 <script>
@@ -1138,6 +1150,7 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
   /* ─────────────────────────────────────────────
      State
   ───────────────────────────────────────────── */
+  document.getElementById('yr').textContent = new Date().getFullYear();
   let taxMode = 'dollar';
   let detectedData = null;   // holds last parsed trial balance result
 
@@ -1240,8 +1253,9 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
     const breathingRoom  = revenue - totalExpenses;
     const breathingPct   = (breathingRoom / revenue) * 100;
     const expenseRatio   = (totalExpenses / revenue) * 100;
-    const runway         = totalExpenses > 0 ? breathingRoom / totalExpenses : 0;
-    const spread         = highMonth > 0 && lowMonth > 0 ? highMonth - lowMonth : 0;
+    const cash           = raw('cash');
+    const runway         = totalExpenses > 0 ? cash / totalExpenses : 0;
+    const spread         = highMonth > 0 && lowMonth > 0 ? Math.abs(highMonth - lowMonth) : 0;
     const highSeasonal   = spread > 0 && spread > revenue * 0.4;
     const recommended25  = revenue * 0.25;
     const taxReadiness   = recommended25 > 0 ? (taxSavings / recommended25) * 100 : 0;
@@ -1250,16 +1264,16 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
     let tierClass, tierName, tierMsg;
     if (breathingPct < 5) {
       tierClass = 'tier-squeezed';  tierName = 'Squeezed';
-      tierMsg = "Things are tight right now — and that's worth naming clearly, not avoiding. This is exactly when getting eyes on your numbers matters most. Small shifts in expenses or pricing often have a bigger impact than they look on paper.";
+      tierMsg = "Things are tight right now. I know it is tempting not to look, and you looked anyway. Small changes to spending or pricing can do more than you would expect.";
     } else if (breathingPct < 15) {
       tierClass = 'tier-getting';   tierName = 'Getting There';
-      tierMsg = "You're covering your bases, but the cushion is thin. A few thoughtful adjustments — trimming a variable expense here, revisiting your pricing there — could meaningfully open things up.";
+      tierMsg = "Your costs are covered, and the cushion is thin. Trimming one expense or raising one price could open things up.";
     } else if (breathingPct < 25) {
       tierClass = 'tier-breathing'; tierName = 'Breathing Room';
-      tierMsg = "You've built real margin here, and that's something to feel good about. This is a solid place to start putting that breathing room to work — building your tax reserve, padding your runway, and planning ahead with intention.";
+      tierMsg = "You have real room here, so feel good about that. Now give it a job: taxes first, then a cash cushion, then your next plan.";
     } else {
       tierClass = 'tier-solid';     tierName = 'Solid Ground';
-      tierMsg = "Your business is generating healthy, meaningful margin. Now's the time to make sure that cash is working strategically — not just sitting comfortably — through reserves, reinvestment, and a clear growth plan.";
+      tierMsg = "Your business is keeping a healthy amount of what it makes. Decide what that money is for: savings, putting it back into the business or growing.";
     }
 
     const banner = document.getElementById('healthBanner');
@@ -1279,16 +1293,15 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
 
     const rwEl  = document.getElementById('mRunway');
     const rwSub = document.getElementById('mRunwaySub');
-    if (runway <= 0) {
+    if (cash <= 0 || totalExpenses <= 0) {
       rwEl.textContent = '—';
-      rwEl.className = 'metric-tile-value val-negative';
-      rwSub.textContent = 'expenses currently exceed revenue';
+      rwEl.className = 'metric-tile-value val-neutral';
+      rwSub.textContent = 'add your cash in the bank and expenses';
     } else {
       rwEl.textContent = runway.toFixed(1) + ' mo';
       rwEl.className = 'metric-tile-value ' + (runway >= 2 ? 'val-positive' : runway >= 0.5 ? 'val-warning' : 'val-negative');
-      rwSub.textContent = 'approximately ' + runway.toFixed(1) + ' month' + (runway >= 2 ? 's' : '') + ' of cushion';
+      rwSub.textContent = 'how long your cash covers expenses with no new income';
     }
-
     document.getElementById('mAR').textContent = money(ar);
 
     /* Stacked bar */
@@ -1380,10 +1393,10 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
     const tierLabel = annualRev < 250000 ? 'Under $250k' : annualRev < 500000 ? '$250k–$500k' : annualRev < 1000000 ? '$500k–$1M' : 'Over $1M';
 
     document.getElementById('allocSubtitle').textContent =
-      `Based on your annualized revenue (${money(annualRev)}/yr · ${tierLabel} range), here are general benchmarks for how your money might be distributed across key business categories. These targets are reference points — not rules — to help you spot where things might be out of balance.`;
+      `Based on your annualized revenue (${money(annualRev)}/yr · ${tierLabel} range), here are general benchmarks for how your money might be distributed across key business categories. Use them to spot what might be out of balance.`;
 
     const allocDefs = [
-      { name: 'Profit Reserve',      desc: 'Money that stays in the business to fuel growth and stability', icon: '📈', iconBg: '#DB663E', target: targets.profit,   actual: Math.max(0, breathingRoom) },
+      { name: 'Profit Reserve',      desc: 'Money that stays in the business to fuel growth and stability', icon: '📈', iconBg: '#DB663E', target: targets.profit,   actual: Math.max(0, breathingRoom - taxSavings) },
       { name: 'Owner Pay',           desc: 'What you pay yourself for running the business',                icon: '👤', iconBg: '#4A8FD4', target: targets.ownerPay, actual: ownerPay },
       { name: 'Tax Reserve',         desc: 'Set aside so tax season is never a surprise',                  icon: '🏛️', iconBg: '#9B59B6', target: targets.tax,      actual: taxSavings },
       { name: 'Operating Expenses',  desc: 'Fixed costs, variable costs, and debt — what it takes to run', icon: '⚙️', iconBg: '#F0944A', target: targets.opex,     actual: fixed + variable + debt },
@@ -1395,7 +1408,7 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
       const targetAmt = revenue * (row.target / 100);
       const fillPct   = targetAmt > 0 ? clamp((row.actual / targetAmt) * 100, 0, 100) : 0;
       const actualPct = (row.actual / revenue) * 100;
-      const onTrack   = row.actual >= targetAmt * 0.85;
+      const onTrack   = row.name === 'Operating Expenses' ? row.actual <= targetAmt * 1.05 : row.actual >= targetAmt * 0.85;
       const el = document.createElement('div');
       el.className = 'alloc-row';
       el.innerHTML = `
@@ -1447,6 +1460,10 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
       }
     }
 
+    if (/prepaid|payable|unearned|deferred|accumulated|cost of (sales|goods)|sales tax/i.test(name)) {
+      return /cost of (sales|goods)/i.test(name) ? 'variable' : null;
+    }
+    if (/income tax|tax (expense|provision)/i.test(name)) return 'tax';
     for (const rule of CAT_RULES) {
       if (rule.tests.some(t => t.test(name))) return rule.cat;
     }
@@ -1466,7 +1483,7 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
       const joined = rows[i].map(c => String(c || '').toLowerCase()).join(' ');
       const hasAccount = /account|description|name/.test(joined);
       const hasMoney   = /debit|credit|balance|amount/.test(joined);
-      if (hasAccount && hasMoney) return i;
+      if ((hasAccount && hasMoney) || (/debit/.test(joined) && /credit/.test(joined))) return i;
     }
     return -1;
   }
@@ -1543,7 +1560,7 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
   async function parsePDFText(arrayBuffer, divisor) {
     const totals = { revenue: 0, ar: 0, fixed: 0, variable: 0, ownerPay: 0, debt: 0, tax: 0 };
     const items  = { revenue: [], ar: [], fixed: [], variable: [], ownerPay: [], debt: [], tax: [] };
-    const AMT    = /\$?\(?\d{1,3}(?:,\d{3})*(?:\.\d{2})?\)?/g;
+    const AMT    = /\$?\(?-?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}\)?|\$?\(?\b\d{1,3}(?:,\d{3})+\b\)?/g;
 
     try {
       const pdf  = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
@@ -1551,7 +1568,17 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
       for (let p = 1; p <= pdf.numPages; p++) {
         const page    = await pdf.getPage(p);
         const content = await page.getTextContent();
-        fullText += content.items.map(it => it.str).join(' ') + '\n';
+        const byRow = new Map();
+        content.items.forEach(it => {
+          if (!it.str.trim()) return;
+          const y = Math.round(it.transform[5]);
+          const key = [...byRow.keys()].find(k => Math.abs(k - y) <= 2) ?? y;
+          if (!byRow.has(key)) byRow.set(key, []);
+          byRow.get(key).push(it);
+        });
+        [...byRow.keys()].sort((a, b) => b - a).forEach(k => {
+          fullText += byRow.get(k).sort((a, b) => a.transform[4] - b.transform[4]).map(it => it.str).join(' ') + '\n';
+        });
       }
 
       const lines = fullText.split(/\n|\r/).map(l => l.trim()).filter(l => l.length > 2);
@@ -1624,7 +1651,7 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
     document.getElementById('detectionPanel').classList.remove('visible');
     document.getElementById('periodRow').classList.remove('visible');
 
-    const divisor = document.querySelector('input[name="period"]:checked').value === 'annual' ? 12 : 1;
+    const divisor = 1; // divided when shown and applied, so the period can be switched
 
     try {
       let parsed = null;
@@ -1661,14 +1688,6 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
   }
 
   function renderDetectionPanel(parsed) {
-    /* Recalculate with current period setting */
-    const divisorChanged = getDivisor();
-    /* If divisor changed after initial parse, we need to re-parse — but we've
-       already stored raw (÷1) values, so just show them with divisor applied.
-       Simpler: store raw totals (÷1) and apply divisor here.
-       For now, we already divided during parse, so re-upload applies correctly.
-       Just display what we have. */
-
     const FIELD_LABELS = {
       revenue:  { label: 'Monthly Revenue',    icon: '💰' },
       ar:       { label: 'Accounts Receivable', icon: '📬' },
@@ -1683,7 +1702,7 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
     rowsEl.innerHTML = '';
 
     for (const [key, meta] of Object.entries(FIELD_LABELS)) {
-      const amount  = parsed.totals[key] || 0;
+      const amount  = (parsed.totals[key] || 0) / (key === 'ar' ? 1 : getDivisor());
       const names   = (parsed.items[key] || []).slice(0, 3);
       const found   = amount > 0;
 
@@ -1699,7 +1718,7 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
           <div class="det-field">${meta.icon} ${meta.label}</div>
           ${names.length ? `<div class="det-accounts">${names.join(', ')}${(parsed.items[key]||[]).length > 3 ? ' +more' : ''}</div>` : ''}
         </div>
-        <div class="det-value ${found ? '' : 'missing'}">${found ? money(amount) + '/mo' : 'Not detected'}</div>
+        <div class="det-value ${found ? '' : 'missing'}">${found ? money(amount) + (key === 'ar' ? '' : '/mo') : 'Not detected'}</div>
       `;
 
       rowsEl.appendChild(row);
@@ -1710,7 +1729,8 @@ input:not([type=range]):not([type=radio]):not([type=checkbox]),textarea{border-c
 
   function applyDetected() {
     if (!detectedData) return;
-    const t = detectedData.totals;
+    const t = {};
+    Object.entries(detectedData.totals).forEach(([k, n]) => { t[k] = n / (k === 'ar' ? 1 : getDivisor()); });
 
     if (t.revenue)  setField('revenue',  t.revenue);
     if (t.ar)       setField('ar',       t.ar);

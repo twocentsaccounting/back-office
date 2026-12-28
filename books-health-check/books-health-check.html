@@ -82,10 +82,11 @@ body {
   height: 48px;
   width: auto;
   display: block;
+  filter: none;
 }
 
 @media (prefers-color-scheme: dark) {
-  .site-header img { filter: brightness(0) invert(1); }
+  .site-header img { filter: none; }
 }
 
 /* ── Main Layout ── */
@@ -812,7 +813,7 @@ footer a{color:var(--no-link);}
           <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M8 5v14l11-7z"/></svg>
         </div>
       </div>
-      <p class="video-caption">Replace this video ID in the HTML with your own walkthrough.</p>
+      <p class="video-caption">If you're a visual learner, open your books in another tab and follow along, otherwise written steps are on the next page.</p>
     </div>
 
     <div class="nav-row">
@@ -874,7 +875,7 @@ footer a{color:var(--no-link);}
     <div class="card">
       <p class="step-meta">Step 4 of 4</p>
       <h2>Paste Your Trial Balance Data</h2>
-      <p>Copy your Trial Balance from Excel (Ctrl+A → Ctrl+C) and paste it below. All analysis happens right here in your browser — nothing is sent anywhere.</p>
+      <p>Copy your Trial Balance from Excel (Ctrl+A → Ctrl+C) and paste it below. Everything runs right here in your browser. Nothing gets sent anywhere, not even to me.</p>
 
       <div id="pasteError" class="error-msg hidden">Please paste your Trial Balance data before running the check.</div>
 
@@ -1006,7 +1007,7 @@ function loadSampleData() {
     "Accounts Payable\t\t6800.00",
     "Credit Card Payable\t\t3200.00",
     "Opening Balance Equity\t\t500.00",
-    "Owner's Capital\t\t40000.00",
+    "Owner's Capital\t\t48900.00",
     "Owner's Draws\t55000.00\t",
     "Ask My Accountant\t1200.00\t",
     "Service Revenue\t\t120000.00",
@@ -1028,36 +1029,46 @@ function loadSampleData() {
 }
 
 // ── Parsing ──
-var SKIP_PATTERNS = /^(account|trial balance|total|net income|date|basis|company|as of|report)/i;
+var SKIP_PATTERNS = /^(account( name)?$|trial balance|total|grand total|net income|date\b|basis\b|company\b|as of\b|report\b)/i;
+
+function splitCsv(line) {
+  var out = [], cur = '', quoted = false;
+  for (var i = 0; i < line.length; i++) {
+    var c = line[i];
+    if (c === '"') quoted = !quoted;
+    else if (c === ',' && !quoted) { out.push(cur); cur = ''; }
+    else cur += c;
+  }
+  out.push(cur);
+  return out;
+}
+
+function toNumber(cell) {
+  var v = cell.trim().replace(/^"|"$/g, '').replace(/[$,\s]/g, '');
+  var neg = v.match(/^\((.+)\)$/);
+  if (neg) v = '-' + neg[1];
+  var n = parseFloat(v);
+  return isNaN(n) ? null : n;
+}
 
 function parseTrialBalance(raw) {
   var lines = raw.split('\n');
   var accounts = [];
 
-  lines.forEach(function(line) {
-    line = line.trim();
+  lines.forEach(function(raw_line) {
+    var line = raw_line.trim();
     if (!line) return;
 
-    var cells = line.indexOf('\t') >= 0 ? line.split('\t') : line.split(',');
+    var cells = line.indexOf('\t') >= 0 ? raw_line.split('\t') : splitCsv(line);
     if (cells.length < 2) return;
-
     var nameCell = cells[0].trim().replace(/^"|"$/g, '');
     if (!nameCell || SKIP_PATTERNS.test(nameCell)) return;
 
-    var balance = null;
-    for (var i = cells.length - 1; i >= 1; i--) {
-      var raw_val = cells[i].trim().replace(/^"|"$/g, '').replace(/[$,\s]/g, '');
-      if (!raw_val) continue;
-      var negative = raw_val.match(/^\((.+)\)$/);
-      if (negative) raw_val = '-' + negative[1];
-      var num = parseFloat(raw_val);
-      if (!isNaN(num)) {
-        balance = num;
-        break;
-      }
-    }
-
-    if (balance === null) return;
+    var nums = cells.slice(1).map(toNumber);
+    if (nums.every(function(n) { return n === null; })) return;
+    // Debit column then Credit column: keep the sign (debits +, credits -).
+    // A single amount column is taken as written.
+    var balance = cells.length >= 3 ? (nums[0] || 0) - (nums[1] || 0) : nums[0];
     accounts.push({ name: nameCell, balance: balance });
   });
 
@@ -1109,7 +1120,7 @@ function runChecks(accounts, entity) {
   }
 
   // 3. Negative cash
-  var cashAccounts = matchAccounts(accounts, /checking|savings|petty cash|bank/i).filter(function(a) { return a.balance < 0; });
+  var cashAccounts = matchAccounts(accounts, /checking|savings|petty cash|bank/i).filter(function(a) { return a.balance < 0 && !/loan|charge|fee|interest|payable|credit card|expense/i.test(a.name); });
   if (cashAccounts.length > 0) {
     addFinding('critical', 'Negative Cash Balance', cashAccounts.length + ' cash account(s) show a negative balance: ' + cashAccounts.map(function(a){return '"' + a.name + '" ($' + a.balance.toFixed(2) + ')';}).join(', ') + '. This typically indicates unrecorded deposits, duplicate expenses, or transactions recorded in the wrong account.');
   } else {
@@ -1119,13 +1130,13 @@ function runChecks(accounts, entity) {
   // 4. Undeposited Funds > $500
   var udfBalance = totalOf(accounts, /undeposited funds/i);
   if (udfBalance > 500) {
-    addFinding('warning', 'High Undeposited Funds Balance', 'Undeposited Funds shows $' + udfBalance.toFixed(2) + '. Amounts sitting here represent payments received but not yet moved to a bank account in QBO. A large balance usually means bank deposits were never matched to their corresponding payments, overstating your receivables.');
+    addFinding('warning', 'High Undeposited Funds Balance', 'Undeposited Funds shows $' + udfBalance.toFixed(2) + '. Amounts sitting here represent payments received but not yet moved to a bank account in QBO. A large balance usually means deposits were never matched to those payments. If the deposits also got coded as sales, your income is counted twice.');
   } else {
     addFinding('pass', 'Undeposited Funds Under Control', 'Undeposited Funds balance is $' + udfBalance.toFixed(2) + ', which is within a normal range. Payments appear to be deposited and matched promptly.');
   }
 
   // 5. Fixed assets with no depreciation
-  var fixedAssets = matchAccounts(accounts, /equipment|furniture|vehicle|machinery|leasehold|building/i).filter(function(a){return a.balance > 0;});
+  var fixedAssets = matchAccounts(accounts, /equipment|furniture|vehicle|machinery|leasehold|building/i).filter(function(a){return a.balance > 0 && !/depreciation|expense|rent|repair|maintenance|loan|insurance|supplies/i.test(a.name);});
   var depreciation = matchAccounts(accounts, /accumulated depreciation|accum\. depr|accum depr/i).filter(function(a){return Math.abs(a.balance) > 0;});
   if (fixedAssets.length > 0 && depreciation.length === 0) {
     addFinding('warning', 'Fixed Assets With No Accumulated Depreciation', 'You have ' + fixedAssets.length + ' fixed asset account(s) but no accumulated depreciation account. Unless all assets are fully expensed (Section 179 / bonus depreciation), depreciation should appear on your books each year. Missing depreciation overstates your assets and may understate expenses.');
@@ -1146,7 +1157,7 @@ function runChecks(accounts, entity) {
   }
 
   // 7. Owner draws > 70% of revenue
-  var totalRevenue = Math.abs(totalOf(accounts, /revenue|sales|income|fees earned|service income/i));
+  var totalRevenue = Math.abs(matchAccounts(accounts, /revenue|sales|income|fees earned/i).filter(function(a){return !/tax|payable|unearned|deferred|cost of|receivable|interest|discount/i.test(a.name);}).reduce(function(s,a){return s+a.balance;},0));
   var totalDraws = totalOf(accounts, /owner.*draw|draw.*owner|member.*draw|draw.*member|shareholder.*distribution|distribution/i);
   if (totalRevenue > 0 && (totalDraws / totalRevenue) > 0.70) {
     addFinding('warning', 'Owner Draws Exceed 70% of Revenue', 'Owner draws or distributions total $' + totalDraws.toFixed(2) + ', which is ' + Math.round((totalDraws/totalRevenue)*100) + '% of total revenue ($' + totalRevenue.toFixed(2) + '). While there\'s no hard rule, this ratio leaves very little for taxes, operating expenses, and reinvestment. It may also raise questions with the IRS in an audit.');
@@ -1176,7 +1187,7 @@ function runChecks(accounts, entity) {
 
   // C-Corp
   if (entity === 'c-corp') {
-    var retainedEarnings = totalOf(accounts, /retained earnings/i);
+    var retainedEarnings = Math.abs(totalOf(accounts, /retained earnings/i));
     var hasDividends = hasMatch(accounts, /dividend/i);
     if (retainedEarnings > 250000 && !hasDividends) {
       addFinding('warning', 'High Retained Earnings May Trigger Accumulated Earnings Tax', 'Retained earnings exceed $250,000 and no dividend accounts are present. C-Corporations that accumulate earnings beyond the reasonable needs of the business may be subject to the Accumulated Earnings Tax (AET) — currently 20%. Documenting a business purpose for retained earnings or distributing dividends can help mitigate this risk.');
@@ -1199,12 +1210,12 @@ function runChecks(accounts, entity) {
       addFinding('pass', 'Net Asset Accounts Present', 'Restricted or unrestricted net asset accounts are present, consistent with ASC 958 / GAAP nonprofit standards.');
     }
 
-    var totalExpenses = Math.abs(totalOf(accounts, /expense|expenses/i));
-    var adminExpenses = Math.abs(totalOf(accounts, /admin|general|overhead|management|fundrais/i));
+    var totalExpenses = Math.abs(totalOf(accounts, /expense/i));
+    var adminExpenses = Math.abs(matchAccounts(accounts, /admin|general|overhead|management|fundrais/i).filter(function(a){return /expense/i.test(a.name);}).reduce(function(s,a){return s+a.balance;},0));
     if (totalExpenses > 0) {
       var adminPct = adminExpenses / totalExpenses;
       if (adminPct > 0.35) {
-        addFinding('warning', 'Administrative Overhead Exceeds 35% of Total Expenses', 'Admin and overhead expenses account for ' + Math.round(adminPct * 100) + '% of total expenses. Most grant makers and nonprofit watchdog organizations (Charity Navigator, GuideStar) expect organizations to direct 65–75% or more of spending toward program services. High overhead ratios can affect grant eligibility and donor trust.');
+        addFinding('warning', 'Administrative Overhead Exceeds 35% of Total Expenses', 'Admin and overhead expenses account for ' + Math.round(adminPct * 100) + '% of total expenses. Most grant makers and nonprofit watchdog organizations (such as Charity Navigator) expect organizations to direct 65–75% or more of spending toward program services. High overhead ratios can affect grant eligibility and donor trust.');
       } else {
         addFinding('pass', 'Program Expense Ratio Looks Healthy', 'Administrative and overhead expenses appear to be within acceptable ranges relative to total expenses.');
       }
@@ -1255,8 +1266,8 @@ function displayResults(score, findings, accountCount) {
   var colorClass = score >= 80 ? 'green' : (score >= 50 ? 'yellow' : 'red');
   var labels = {
     green: 'Your books are in solid shape.',
-    yellow: 'Some things need attention before your next tax filing.',
-    red: 'Your books need a real cleanup conversation — soon.'
+    yellow: 'A few things need a look before you file taxes.',
+    red: 'Your books need a cleanup, and sooner is better. I have seen worse.'
   };
 
   var scoreNumberEl = document.getElementById('scoreNumber');

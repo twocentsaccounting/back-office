@@ -271,7 +271,7 @@ footer a,.page-body a:not(.btn-cta){color:var(--no-link);}
 <div class="page-body" role="main">
   <div class="page-intro">
     <h1>Loan Calculator</h1>
-    <p>Calculate your payment, or work backwards from what you already know</p>
+    <p>Find your payment, or start from what you can pay and see how long it takes.</p>
   </div>
 
   <!-- ── Loan Details ── -->
@@ -307,10 +307,10 @@ footer a,.page-body a:not(.btn-cta){color:var(--no-link);}
       <div class="field" id="f-rate">
         <label for="rate">Annual Interest Rate</label>
         <div class="input-wrap">
-          <input type="number" id="rate" min="0.01" max="100" step="0.01" value="6.5" />
+          <input type="number" id="rate" min="0" max="100" step="0.01" value="6.5" />
           <span class="input-suffix">%</span>
         </div>
-        <span class="error-msg" id="err-rate">Enter a rate between 0.01% and 100%.</span>
+        <span class="error-msg" id="err-rate">Enter a rate between 0% and 100%.</span>
       </div>
 
       <!-- payment + rate modes: term years -->
@@ -475,7 +475,7 @@ footer a,.page-body a:not(.btn-cta){color:var(--no-link);}
   <!-- ── Refinance ── -->
   <div class="card results-section" id="refi-card">
     <div class="card-title">Refinance Comparison</div>
-    <p style="font-size:.8rem;color:var(--muted);margin-bottom:13px;line-height:1.55">Enter a new rate to compare refinancing. Update <em>Balance to Refinance</em> if you're mid-loan.</p>
+    <p style="font-size:.8rem;color:var(--muted);margin-bottom:13px;line-height:1.55">Put in a new rate to compare. Already partway through your loan? Change <em>Balance to Refinance</em> to what you still owe.</p>
     <div class="refi-inputs">
       <div class="field">
         <label for="refi-rate">New Interest Rate</label>
@@ -556,8 +556,8 @@ footer a,.page-body a:not(.btn-cta){color:var(--no-link);}
 <script>
   document.getElementById('footer-yr').textContent = '© ' + new Date().getFullYear();
   (function() {
-    const d = new Date(); d.setMonth(d.getMonth() + 1); d.setDate(1);
-    document.getElementById('start').value = d.toISOString().slice(0, 10);
+    const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + 1);
+    document.getElementById('start').value = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-01';
   })();
 
   // ── Formatters ─────────────────────────────────────────────────────────────
@@ -635,8 +635,10 @@ footer a,.page-body a:not(.btn-cta){color:var(--no-link);}
       const prinPmt  = Math.min(pmt - interest, bal);
       if (prinPmt <= 0) break;
       bal = Math.max(bal - prinPmt, 0);
-      rows.push({ num: rows.length+1, date: new Date(d), payment: interest+prinPmt, principal: prinPmt, interest, balance: bal });
-      d.setMonth(d.getMonth() + 1);
+      const i = rows.length;
+      const lastDay = new Date(d.getFullYear(), d.getMonth() + i + 1, 0).getDate();
+      const due = new Date(d.getFullYear(), d.getMonth() + i, Math.min(d.getDate(), lastDay));
+      rows.push({ num: i+1, date: due, payment: interest+prinPmt, principal: prinPmt, interest, balance: bal });
     }
     return { std, rows };
   }
@@ -665,7 +667,7 @@ footer a,.page-body a:not(.btn-cta){color:var(--no-link);}
 
     if (currentMode === 'payment' || currentMode === 'term') {
       const rate = parseFloat(document.getElementById('rate').value);
-      if (isNaN(rate) || rate < 0.01 || rate > 100) {
+      if (isNaN(rate) || rate < 0 || rate > 100) {
         document.getElementById('rate').classList.add('invalid');
         document.getElementById('err-rate').style.display = 'block';
         ok = false;
@@ -721,8 +723,12 @@ footer a,.page-body a:not(.btn-cta){color:var(--no-link);}
       const givenPmt = parseFloat(document.getElementById('given-pmt').value);
 
       const nFrac = solveTerm(basePrincipal, baseAnnRate, givenPmt);
-      if (!nFrac || nFrac <= 0) {
+      if (!nFrac || nFrac <= 0 || isNaN(givenPmt)) {
         showRevError('Your payment of ' + fmt(givenPmt) + ' is too low to cover the monthly interest at ' + baseAnnRate + '%. Try a higher payment or lower rate.');
+        return;
+      }
+      if (nFrac > 720) {
+        showRevError('At ' + fmt(givenPmt) + ' a month this would take more than 60 years to pay off. Try a higher payment.');
         return;
       }
       baseTermMonths = Math.ceil(nFrac);
@@ -781,7 +787,7 @@ footer a,.page-body a:not(.btn-cta){color:var(--no-link);}
     // Refi defaults
     document.getElementById('refi-balance').value = basePrincipal;
     if (!document.getElementById('refi-term').value)
-      document.getElementById('refi-term').value = Math.round(baseTermMonths / 12);
+      document.getElementById('refi-term').value = Math.max(1, Math.round(baseTermMonths / 12));
     calcRefi();
 
     document.getElementById('table-info').textContent =
@@ -867,6 +873,13 @@ footer a,.page-body a:not(.btn-cta){color:var(--no-link);}
       drawChart(); return;
     }
 
+    if (rows[rows.length-1].balance > 0.5) {
+      reducedRows = [];
+      setImpact('rp-payoff', '60+ years', 'costing');
+      ['rp-months','rp-extra','rp-total'].forEach(id => setImpact(id, '—', 'costing'));
+      document.getElementById('rp-badge').style.display = 'none';
+      drawChart(); return;
+    }
     reducedRows = rows;
     const newInt = rows.reduce((s,r) => s+r.interest, 0);
     const newTot = rows.reduce((s,r) => s+r.payment, 0);
@@ -897,7 +910,7 @@ footer a,.page-body a:not(.btn-cta){color:var(--no-link);}
   // ── Refinance ──────────────────────────────────────────────────────────────
   function calcRefi() {
     const newRate = parseFloat(document.getElementById('refi-rate').value);
-    const newTerm = (parseInt(document.getElementById('refi-term').value, 10) || Math.round(baseTermMonths/12)) * 12;
+    const newTerm = (parseInt(document.getElementById('refi-term').value, 10) || Math.max(1, Math.round(baseTermMonths/12))) * 12;
     const balance = parseFloat(document.getElementById('refi-balance').value) || basePrincipal;
     const closing = parseFloat(document.getElementById('refi-costs').value) || 0;
 
@@ -907,20 +920,25 @@ footer a,.page-body a:not(.btn-cta){color:var(--no-link);}
       refiRows = []; drawChart(); return;
     }
 
-    const curR   = baseAnnRate / 100 / 12;
-    const curN   = baseTermMonths;
-    const curPmt = curR === 0 ? balance/curN
-      : balance * (curR*Math.pow(1+curR,curN)) / (Math.pow(1+curR,curN)-1);
-
+    // Keep paying today's payment on the balance that is left
+    const current = amortize(balance, baseAnnRate, baseTermMonths, baseStartDate, baseMonthly).rows;
+    if (!current.length || current[current.length-1].balance > 0.5) {
+      document.getElementById('refi-compare').style.display = 'none';
+      document.getElementById('refi-banner').style.display  = 'none';
+      refiRows = []; drawChart(); return;
+    }
+    const curN   = current.length;
+    const curPmt = baseMonthly;
+    const curInt = current.reduce((s,r) => s + r.interest, 0);
     const newR   = newRate / 100 / 12;
     const newPmt = newR === 0 ? balance/newTerm
       : balance * (newR*Math.pow(1+newR,newTerm)) / (Math.pow(1+newR,newTerm)-1);
     const newTotal = newPmt * newTerm + closing;
-    const curTotal = curPmt * curN;
+    const curTotal = balance + curInt;
     const savings  = curTotal - newTotal;
 
     document.getElementById('rc-cur-pmt').textContent  = fmt(curPmt);
-    document.getElementById('rc-cur-int').textContent  = fmt(curPmt*curN - balance);
+    document.getElementById('rc-cur-int').textContent  = fmt(curInt);
     document.getElementById('rc-cur-tot').textContent  = fmt(curTotal);
     document.getElementById('rc-cur-term').textContent = termStr(curN);
     document.getElementById('rc-new-pmt').textContent  = fmt(newPmt);
@@ -1186,8 +1204,8 @@ footer a,.page-body a:not(.btn-cta){color:var(--no-link);}
     document.getElementById('term-yrs').value = '30';
     document.getElementById('term-mos').value = '0';
     document.getElementById('given-pmt').value = '';
-    const d = new Date(); d.setMonth(d.getMonth()+1); d.setDate(1);
-    document.getElementById('start').value = d.toISOString().slice(0,10);
+    const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + 1);
+    document.getElementById('start').value = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-01';
     clearErrors();
     document.getElementById('rev-error').style.display = 'none';
     ['summary-card','chart-card','scenarios-card','refi-card','schedule-card','rev-result-card'].forEach(id =>
